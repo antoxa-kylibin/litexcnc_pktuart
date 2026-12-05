@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=42"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "litexcnc_pktuart"
+version = "0.1.0"
+description = "Packet UART module for LiteX-CNC"
+readme = "README.rst"
+requires-python = ">=3.7"
+license = {text = "GPL-3.0-or-later"}
+authors = [{name = "antoxa-kylibin"}]
+dependencies = ["litexcnc>=1.3.0"]
+
+[project.urls]
+Repository = "https://github.com/antoxa-kylibin/litexcnc_pktuart.git"
+
+[project.entry-points."litexcnc.modules"]
+pktuart = "litexcnc_pktuart.config.pktuart"
+
+[project.entry-points."litexcnc.driver_files"]
+pktuart = "litexcnc_pktuart.driver"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+litexcnc_pktuart = ["driver/*"]
