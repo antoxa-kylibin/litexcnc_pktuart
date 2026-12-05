@@ -30,7 +30,7 @@ Installation
 .. code:: bash
 
    pip install litexcnc
-   pip install git+https://github.com/YOURNAME/litexcnc_pktuart.git
+   pip install git+https://github.com/antoxa-kylibin/litexcnc_pktuart.git@v0.1.0
    sudo -E python3 -m litexcnc install_driver
 
 Note: after any change to the driver sources (``.c``/``.h`` files)
