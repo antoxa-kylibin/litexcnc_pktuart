@@ -10,7 +10,7 @@
 # какие необязательны и какие значения допустимы.
 # =============================================================================
 
-import os
+
 try:
     from typing import ClassVar, List, Literal, Optional
 except ImportError:
@@ -123,11 +123,6 @@ class PktUARTModuleConfig(ModuleBaseModel):
     # FPGA использует его чтобы найти модуль в памяти.
     module_id: ClassVar[int] = 0x706b755f  # 'pku_' в hex
 
-    # C-файлы драйвера которые будут скомпилированы при install_driver.
-    driver_files: ClassVar[List[str]] = [
-        os.path.dirname(__file__) + '/../../driver/modules/litexcnc_pktuart.c',
-        os.path.dirname(__file__) + '/../../driver/modules/litexcnc_pktuart.h'
-    ]
 
     # Список экземпляров (каналов UART).
     # Минимум 1, максимум ограничен ресурсами FPGA (обычно 4 достаточно).
