@@ -65,8 +65,9 @@ size_t required_write_buffer(void *inst) {
        baud_apply) — должно точно совпадать с порядком и количеством
        регистров, добавленных в add_mmio_write_registers() в
        firmware/pktuart.py: tx_data* -> tx_length -> baud_tuning_word ->
-       baud_silence_ticks -> baud_apply. */
-    size_t per_ch = 4 + ((m->max_packet_size + 3) & ~3) + 3 * 4;
+       baud_silence_ticks -> baud_apply -> parity_mode -> parity_apply.
+       НОВОЕ (parity): ещё +2 слова (parity_mode, parity_apply). */
+    size_t per_ch = 4 + ((m->max_packet_size + 3) & ~3) + 3 * 4 + 2 * 4;
     return m->num_channels * per_ch;
 }
 
@@ -75,8 +76,11 @@ size_t required_read_buffer(void *inst) {
     /* НОВОЕ: +2 слова на канал (baud_tuning_word_active,
        baud_silence_ticks_active) — должно точно совпадать с порядком
        регистров в add_mmio_read_registers(): status -> rx_length ->
-       rx_data* -> baud_tuning_word_active -> baud_silence_ticks_active. */
-    size_t per_ch = 4 + 4 + ((m->max_packet_size + 3) & ~3) + 2 * 4;
+       rx_data* -> baud_tuning_word_active -> baud_silence_ticks_active
+       -> parity_mode_active.
+       НОВОЕ (parity): ещё +1 слово (parity_mode_active). parity_error
+       НЕ добавляет слова — это бит существующего status-регистра. */
+    size_t per_ch = 4 + 4 + ((m->max_packet_size + 3) & ~3) + 2 * 4 + 1 * 4;
     size_t total = m->num_channels * per_ch;
     return total;
 }
@@ -171,6 +175,22 @@ size_t litexcnc_pktuart_init(
         LITEXCNC_CREATE_HAL_PIN("baud-applied", bit, HAL_OUT,
             &pktuart->channels[i].pin.baud_applied);
 
+        /* НОВОЕ: runtime parity — пины конфигурации */
+        LITEXCNC_CREATE_HAL_PIN("parity-mode", u32, HAL_IN,
+            &pktuart->channels[i].pin.parity_mode);
+
+        LITEXCNC_CREATE_HAL_PIN("parity-apply", bit, HAL_IN,
+            &pktuart->channels[i].pin.parity_apply);
+
+        LITEXCNC_CREATE_HAL_PIN("parity-mode-active", u32, HAL_OUT,
+            &pktuart->channels[i].pin.parity_mode_active);
+
+        LITEXCNC_CREATE_HAL_PIN("parity-applied", bit, HAL_OUT,
+            &pktuart->channels[i].pin.parity_applied);
+
+        LITEXCNC_CREATE_HAL_PIN("parity-error", bit, HAL_OUT,
+            &pktuart->channels[i].pin.parity_error);
+
         LITEXCNC_PRINT_NO_DEVICE("PktUART: channel %d OK\n", i);
     }
 
@@ -254,6 +274,15 @@ int litexcnc_pktuart_prepare_write(void *inst, uint8_t **data, int period) {
 
         *(uint32_t*)(*data) = htobe32(*m->channels[i].pin.baud_apply ? 1u : 0u);
         *data += 4;
+
+        /* НОВОЕ (parity): пишем в порядке, точно совпадающем с
+           add_mmio_write_registers(): ... -> baud_apply ->
+           parity_mode -> parity_apply. */
+        *(uint32_t*)(*data) = htobe32(*m->channels[i].pin.parity_mode);
+        *data += 4;
+
+        *(uint32_t*)(*data) = htobe32(*m->channels[i].pin.parity_apply ? 1u : 0u);
+        *data += 4;
     }
     return 0;
 }
@@ -270,6 +299,10 @@ int litexcnc_pktuart_process_read(void *inst, uint8_t **data, int period) {
 
         *m->channels[i].pin.busy  = (status & 0x01) ? 1 : 0;
         *m->channels[i].pin.error = (status & 0x02) ? 1 : 0;
+        /* НОВОЕ (parity): бит 2 существующего status-регистра — не
+           потребовался новый CSR, см. Cat(busy, error, parity_error)
+           в firmware/pktuart.py. */
+        *m->channels[i].pin.parity_error = (status & 0x04) ? 1 : 0;
 
         uint32_t recv_len = be32toh(*(uint32_t*)(*data));
         *data += 4;
@@ -318,6 +351,18 @@ int litexcnc_pktuart_process_read(void *inst, uint8_t **data, int period) {
         *m->channels[i].pin.baud_applied =
             (tuning_word_active == *m->channels[i].pin.baud_tuning_word) &&
             (silence_ticks_active == *m->channels[i].pin.baud_silence_ticks);
+
+        /* НОВОЕ (parity): читаем эхо parity_mode_active — порядок
+           совпадает с add_mmio_read_registers(): ... ->
+           baud_silence_ticks_active -> parity_mode_active. */
+        uint32_t parity_mode_active = be32toh(*(uint32_t*)(*data));
+        *data += 4;
+        *m->channels[i].pin.parity_mode_active = parity_mode_active;
+
+        /* parity-applied — та же схема сравнения pending/active, что и
+           baud-applied выше. */
+        *m->channels[i].pin.parity_applied =
+            (parity_mode_active == *m->channels[i].pin.parity_mode);
     }
     return 0;
 }

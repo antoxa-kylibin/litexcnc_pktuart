@@ -38,6 +38,18 @@ typedef struct {
         hal_u32_t  *baud_silence_ticks_active; /* OUT — эхо активного значения */
         hal_bit_t  *baud_applied;              /* OUT — вычисляется драйвером:
                                                     pending == active */
+
+        /* НОВОЕ: runtime parity — тот же паттерн, что и baud выше, но
+           независимый триггер apply (можно менять baud и parity по
+           отдельности). Кодировка parity_mode: 0=None, 1=Even, 2=Odd,
+           3=Mark, 4=Space (см. константы PARITY_* в firmware/pktuart.py). */
+        hal_u32_t  *parity_mode;               /* IN  — желаемый режим */
+        hal_bit_t  *parity_apply;              /* IN  — триггер применения */
+        hal_u32_t  *parity_mode_active;        /* OUT — эхо активного режима */
+        hal_bit_t  *parity_applied;            /* OUT — pending == active */
+        hal_bit_t  *parity_error;              /* OUT — бит 2 статуса: не
+                                                    совпал принятый бит
+                                                    чётности с ожидаемым */
     } pin;
 } litexcnc_pktuart_channel_t;
 
