@@ -47,6 +47,66 @@ pktuart instances, is provided in
    litexcnc config examples/colorlight_5a75e_pktuart.json
    litexcnc build  examples/colorlight_5a75e_pktuart.json
 
+Калькулятор baudrate
+--------------------
+
+Инструмент ``tools/pktuart_baud_calc.py`` считает значения для HAL-пинов
+``baud-tuning-word`` и ``baud-silence-ticks`` канала pktuart. Формулы
+идентичны тем, что использует сама прошивка, поэтому посчитанные значения
+попадают в нее без искажений:
+
+    tuning_word    = int((baudrate / clk_freq) * 2**32)
+    silence_ticks  = int(clk_freq * 3.5 * 11 / baudrate)
+
+``silence_ticks`` — это пауза 3.5 символа, по которой прошивка определяет
+конец кадра Modbus RTU (11 бит на символ: старт + 8 данных + паритет +
+стоп). Минимальный поддерживаемый бод — 1200: под него еще хватает ширины
+регистра silence_ticks, более низкие скорости не влезают.
+
+Использование:
+
+.. code-block:: bash
+
+    python3 tools/pktuart_baud_calc.py 19200
+    python3 tools/pktuart_baud_calc.py 1200 2400 4800 9600 19200 38400 57600 115200
+
+Если прошивка собрана не со стандартной частотой 40 МГц, передайте
+частоту явно:
+
+.. code-block:: bash
+
+    python3 tools/pktuart_baud_calc.py 9600 --clk-freq 40000000
+
+Значения подставляются через halcmd:
+
+.. code-block:: bash
+
+    halcmd setp litexcnc.pktuart.0.baud-tuning-word 2061584
+    halcmd setp litexcnc.pktuart.0.baud-silence-ticks 80208
+    halcmd setp litexcnc.pktuart.0.baud-apply 1
+    # дождитесь baud-applied == 1, затем опустите baud-apply
+
+Значения для стандартных скоростей при clk_freq = 40 МГц:
+
+    =========  ============  ============  ==========
+    baudrate   tuning word   hex           silence
+    =========  ============  ============  ==========
+    1200       128849        0x0001F751    1283333
+    2400       257698        0x0003EEA2     641666
+    4800       515396        0x0007DD44     320833
+    9600       1030792       0x000FBA88     160416
+    19200      2061584       0x001F7510      80208
+    38400      4123168       0x003EEA20      40104
+    57600      6184752       0x005E5F30      26736
+    115200     12369505      0x00BCBE61      13368
+    =========  ============  ============  ==========
+
+Важно: мост serial_pktuart (компонент ``components/serial_pktuart.py``)
+не задает скорость линии — реальный baud канала меняется только через
+пины baud-* канала pktuart. Для смены скорости на лету поднимите новые
+значения пинов и затем baud-apply; подтверждение — выход baud-applied.
+
+
 License
 -------
 GPL-3.0-or-later
